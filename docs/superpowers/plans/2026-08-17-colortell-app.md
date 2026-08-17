@@ -6,7 +6,7 @@
 
 **Architecture:** 单 Gradle 模块分层：`core/color`（纯 Kotlin 颜色科学引擎，JVM 单元测试）→ `data`（JSON 内置色库 + Room 色板收藏）→ `feature/*`（Compose + MVVM + StateFlow 四大功能页）→ 单 Activity + Navigation Compose 底部导航。
 
-**Tech Stack:** Kotlin 2.0.21 · AGP 8.5.2 · Gradle 8.7（wrapper）· Jetpack Compose（BOM 2024.10.00）+ Material 3 · Room 2.6.1（KSP）· CameraX 1.4.0 · Coil 2.7.0 · JUnit 4 · JDK 17 · minSdk 24 / compileSdk 35。
+**Tech Stack:** Kotlin 2.0.21 · AGP 8.6.1 · Gradle 8.7（wrapper）· Jetpack Compose（BOM 2024.10.00）+ Material 3 · Room 2.6.1（KSP）· CameraX 1.4.0 · Coil 2.7.0 · JUnit 4 · JDK 17 · minSdk 24 / compileSdk 35。
 
 **全局约定：**
 - Windows PowerShell 环境：命令分隔用 `;` 不用 `&&`；路径含空格必须加引号。
@@ -114,7 +114,7 @@ Expected: 三个文件存在且非空（jar 约 43KB）。
 
 ```toml
 [versions]
-agp = "8.5.2"
+agp = "8.6.1"
 kotlin = "2.0.21"
 ksp = "2.0.21-1.0.27"
 coreKtx = "1.13.1"
@@ -138,7 +138,6 @@ compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-compose-material-icons = { group = "androidx.compose.material", name = "material-icons-extended" }
 navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
@@ -245,7 +244,6 @@ dependencies {
     implementation(libs.compose.ui.graphics)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material.icons)
     implementation(libs.navigation.compose)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
@@ -255,7 +253,6 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
     implementation(libs.coil.compose)
-    implementation(libs.json)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     debugImplementation(libs.compose.ui.tooling)

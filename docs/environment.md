@@ -51,3 +51,4 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 - 本机无法直连 GitHub，winget 下载 Temurin MSI 失败（0x80072efd）；改用 Adoptium 官方 zip 经镜像下载后解压部署，字节数与 API 元数据一致（190,818,901）。
 - `sdkmanager` / `avdmanager` 交互确认均以管道输入 `y` / `no` 方式非交互完成。
+- Gradle wrapper 的 `distributionUrl` 因本机无法直连 services.gradle.org，已改用腾讯云镜像：`https://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`（见 `gradle/wrapper/gradle-wrapper.properties`）。
