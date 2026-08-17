@@ -14,7 +14,12 @@ private fun rotateHue(rgb: Rgb, degrees: Double): Rgb {
     return hsvToRgb(hsv.copy(h = if (h < 0) h + 360 else h))
 }
 
-/** 返回搭配色列表（不含基准色本身）。单色系返回恰好 4 个同色相、明度阶梯不同的颜色。 */
+/**
+ * 返回搭配色列表（不含基准色本身，且互不重复）。
+ * 单色系返回恰好 4 个同色相、明度阶梯不同的颜色。
+ * 注意：无彩色基准色（s=0 的灰/黑/白）下，色相旋转对其无效，
+ * 色相类方案（互补/类似/三角/分裂互补）将返回空列表。
+ */
 fun harmony(type: HarmonyType, base: Rgb): List<Rgb> = when (type) {
     HarmonyType.COMPLEMENTARY -> listOf(rotateHue(base, 180.0))
     HarmonyType.ANALOGOUS -> listOf(rotateHue(base, -30.0), rotateHue(base, 30.0))
@@ -29,4 +34,4 @@ fun harmony(type: HarmonyType, base: Rgb): List<Rgb> = when (type) {
             .distinct()
         candidates.take(4)
     }
-}
+}.filter { it != base }.distinct()

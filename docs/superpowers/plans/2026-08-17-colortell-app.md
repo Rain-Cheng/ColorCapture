@@ -942,7 +942,12 @@ private fun rotateHue(rgb: Rgb, degrees: Double): Rgb {
     return hsvToRgb(hsv.copy(h = if (h < 0) h + 360 else h))
 }
 
-/** 返回搭配色列表（不含基准色本身）。单色系返回恰好 4 个同色相、明度阶梯不同的颜色。 */
+/**
+ * 返回搭配色列表（不含基准色本身，且互不重复）。
+ * 单色系返回恰好 4 个同色相、明度阶梯不同的颜色。
+ * 注意：无彩色基准色（s=0 的灰/黑/白）下，色相旋转对其无效，
+ * 色相类方案（互补/类似/三角/分裂互补）将返回空列表。
+ */
 fun harmony(type: HarmonyType, base: Rgb): List<Rgb> = when (type) {
     HarmonyType.COMPLEMENTARY -> listOf(rotateHue(base, 180.0))
     HarmonyType.ANALOGOUS -> listOf(rotateHue(base, -30.0), rotateHue(base, 30.0))
@@ -957,15 +962,15 @@ fun harmony(type: HarmonyType, base: Rgb): List<Rgb> = when (type) {
             .distinct()
         candidates.take(4)
     }
-}
+}.filter { it != base }.distinct()
 ```
 
-说明：5 个明度阶梯去掉与基准明度重合的一项后至少剩 4 个，保证测试中恰好 4 个。色相保持不变（s 与 h 不动）。
+说明：5 个明度阶梯去掉与基准明度重合的一项后至少剩 4 个，保证测试中恰好 4 个。色相保持不变（s 与 h 不动）。出口统一 `.filter { it != base }.distinct()` 保证无彩色基准色（s=0 的灰/黑/白）下色相类方案返回空列表而不是重复的基准色（下游 Task 11 用 orEmpty() 兼容）。
 
 - [ ] **Step 4: 运行测试确认通过**
 
 Run: `.\gradlew.bat :app:testDebugUnitTest --tests "com.colortell.app.core.color.HarmonyTest" --no-daemon`
-Expected: 全部 PASS（6 个测试）。
+Expected: 全部 PASS（11 个测试）。
 
 - [ ] **Step 5: Commit**
 
