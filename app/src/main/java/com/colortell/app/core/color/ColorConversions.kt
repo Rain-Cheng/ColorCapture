@@ -9,10 +9,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+// ---------- 通用 ----------
+private fun normHue(h: Double) = ((h % 360.0) + 360.0) % 360.0
+
 // ---------- HEX ----------
 fun hexToRgb(hex: String): Rgb {
     val h = hex.trim().removePrefix("#")
     require(h.length == 6) { "Invalid HEX: $hex" }
+    require(h.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) { "Invalid HEX: $hex" }
     return Rgb(h.substring(0, 2).toInt(16), h.substring(2, 4).toInt(16), h.substring(4, 6).toInt(16))
 }
 fun rgbToHex(rgb: Rgb): String = rgb.toHex()
@@ -74,7 +78,7 @@ fun labToLch(lab: Lab): Lch {
     return Lch(lab.l, c, h)
 }
 fun lchToLab(lch: Lch): Lab {
-    val rad = Math.toRadians(lch.h)
+    val rad = Math.toRadians(normHue(lch.h))
     return Lab(lch.l, lch.c * cos(rad), lch.c * sin(rad))
 }
 
@@ -93,7 +97,7 @@ fun rgbToHsv(rgb: Rgb): Hsv {
 }
 fun hsvToRgb(hsv: Hsv): Rgb {
     val c = hsv.v * hsv.s
-    val hp = hsv.h / 60.0
+    val hp = normHue(hsv.h) / 60.0
     val x = c * (1 - kotlin.math.abs(hp % 2 - 1))
     val (r1, g1, b1) = when (hp.toInt()) {
         0 -> Triple(c, x, 0.0); 1 -> Triple(x, c, 0.0); 2 -> Triple(0.0, c, x)
@@ -119,7 +123,7 @@ fun rgbToHsl(rgb: Rgb): Hsl {
 }
 fun hslToRgb(hsl: Hsl): Rgb {
     val c = (1 - kotlin.math.abs(2 * hsl.l - 1)) * hsl.s
-    val hp = hsl.h / 60.0
+    val hp = normHue(hsl.h) / 60.0
     val x = c * (1 - kotlin.math.abs(hp % 2 - 1))
     val (r1, g1, b1) = when (hp.toInt()) {
         0 -> Triple(c, x, 0.0); 1 -> Triple(x, c, 0.0); 2 -> Triple(0.0, c, x)

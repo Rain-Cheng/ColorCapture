@@ -75,11 +75,9 @@ ColorTell（www.colortell.com）是面向印刷、涂料、纺织、塑胶等行
 ```
 app/
 ├── core/color/          颜色科学引擎（纯 Kotlin，零 Android 依赖，可单元测试）
-│    ├── model/          Color、色值类型
-│    ├── convert/        色空间转换（sRGB↔XYZ↔Lab↔LCH↔CMYK↔HSV/HSL↔HEX）
-│    ├── deltae/         色差算法（CIEDE2000、CIE76）
-│    ├── harmony/        配色方案生成
-│    └── extract/        图片主色提取（量化/K-Means）
+│    │                   平铺包结构：色值类型（Rgb/Xyz/Lab/Lch/Hsv/Hsl/Cmyk）与色空间转换
+│    │                   （sRGB↔XYZ↔Lab↔LCH↔CMYK↔HSV/HSL↔HEX）；后续在同一包内追加
+│    │                   色差算法（CIEDE2000、CIE76）、配色方案生成、图片主色提取
 ├── data/
 │    ├── colorbook/      内置色库模型 + 加载器
 │    └── repository/     色板收藏仓储（Room 持久化）

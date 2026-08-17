@@ -7,9 +7,16 @@ data class Rgb(val r: Int, val g: Int, val b: Int) {
     fun toHex(): String = "#%02X%02X%02X".format(r, g, b)
 }
 
+// CIE XYZ，D65 白点，0..100 标度（Y=100 为参考白）
 data class Xyz(val x: Double, val y: Double, val z: Double)
+// CIELAB，D65 白点，L: 0..100，a/b 无固定范围
 data class Lab(val l: Double, val a: Double, val b: Double)
-data class Lch(val l: Double, val c: Double, val h: Double)
+// LCH(ab)，L 同 Lab，c >= 0，h 为 0..360 度
+data class Lch(val l: Double, val c: Double, val h: Double) {
+    init {
+        require(c >= 0.0) { "Chroma must be >= 0" }
+    }
+}
 data class Hsv(val h: Double, val s: Double, val v: Double) // h: 0..360, s/v: 0..1
 data class Hsl(val h: Double, val s: Double, val l: Double) // h: 0..360, s/l: 0..1
 data class Cmyk(val c: Double, val m: Double, val y: Double, val k: Double) // 0..1
