@@ -20,6 +20,11 @@ class DeltaETest {
         assertEquals(deltaE2000(a, b), deltaE2000(b, a), 1e-9)
     }
 
+    @Test fun deltaE2000_bothAchromatic_lightnessOnly() {
+        // 双消色（C'=0）：仅亮度差生效，验证 h'=0 分支
+        assertEquals(9.4706, deltaE2000(Lab(50.0, 0.0, 0.0), Lab(60.0, 0.0, 0.0)), 1e-4)
+    }
+
     @Test fun deltaE2000_sharma2005_dataset() {
         // L1,a1,b1, L2,a2,b2, expected dE00 (Sharma et al. 2005, Table 1)
         val data = arrayOf(
@@ -54,13 +59,13 @@ class DeltaETest {
             doubleArrayOf(22.7233, 20.0904, -46.6940, 23.0331, 14.9730, -42.5619, 2.0373),
             doubleArrayOf(36.4612, 47.8580, 18.3852, 36.2715, 50.5065, 21.2231, 1.4146),
             doubleArrayOf(90.8027, -2.0831, 1.4410, 91.1528, -1.6435, 0.0447, 1.4441),
-            doubleArrayOf(90.9257, -0.5406, -0.9208, 88.6381, -0.8986, -0.7239, 1.5381),
+            doubleArrayOf(90.9257, -0.5406, -0.9208, 88.6381, -0.8985, -0.7239, 1.5381),
             doubleArrayOf(6.7747, -0.2908, -2.4247, 5.8714, -0.0985, -2.2286, 0.6377),
             doubleArrayOf(2.0776, 0.0795, -1.1350, 0.9033, -0.0636, -0.5514, 0.9082),
         )
         data.forEachIndexed { i, d ->
             val actual = deltaE2000(Lab(d[0], d[1], d[2]), Lab(d[3], d[4], d[5]))
-            assertTrue("row $i expected ${d[6]} got $actual", kotlin.math.abs(actual - d[6]) <= 0.0005)
+            assertTrue("row $i expected ${d[6]} got $actual", kotlin.math.abs(actual - d[6]) <= 0.0001)
         }
     }
 
@@ -70,5 +75,13 @@ class DeltaETest {
         assertEquals("仔细观察可分辨", deltaEInterpretation(1.5))
         assertEquals("肉眼可分辨", deltaEInterpretation(3.0))
         assertEquals("明显不同", deltaEInterpretation(8.0))
+    }
+
+    @Test fun perceptibilityBand_boundaries() {
+        // 锁定 `<` 边界语义：边界值归入上一档的下一档
+        assertEquals("几乎不可分辨", deltaEInterpretation(0.5))
+        assertEquals("仔细观察可分辨", deltaEInterpretation(1.0))
+        assertEquals("肉眼可分辨", deltaEInterpretation(2.0))
+        assertEquals("明显不同", deltaEInterpretation(5.0))
     }
 }

@@ -72,10 +72,13 @@ fun deltaE2000(lab1: Lab, lab2: Lab): Double {
 }
 
 /** 中文可感知性解读 */
-fun deltaEInterpretation(dE: Double): String = when {
-    dE < 0.5 -> "相同"
-    dE < 1.0 -> "几乎不可分辨"
-    dE < 2.0 -> "仔细观察可分辨"
-    dE < 5.0 -> "肉眼可分辨"
-    else -> "明显不同"
+fun deltaEInterpretation(dE: Double): String {
+    require(dE >= 0.0) { "deltaE must be non-negative" }
+    return when {
+        dE < 0.5 -> "相同"
+        dE < 1.0 -> "几乎不可分辨"
+        dE < 2.0 -> "仔细观察可分辨"
+        dE < 5.0 -> "肉眼可分辨"
+        else -> "明显不同"
+    }
 }
