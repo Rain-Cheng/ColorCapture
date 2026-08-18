@@ -7,7 +7,7 @@ data class Rgb(val r: Int, val g: Int, val b: Int) {
     init {
         require(r in 0..255 && g in 0..255 && b in 0..255) { "RGB components must be 0..255" }
     }
-    fun toHex(): String = "%02X%02X%02X".format(r, g, b)
+    fun toHex(): String = "#%02X%02X%02X".format(r, g, b)
 }
 
 // CIE XYZ，D65 白点，0..100 标度（Y=100 为参考白）
