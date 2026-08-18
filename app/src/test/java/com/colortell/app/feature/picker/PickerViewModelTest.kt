@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -33,6 +34,45 @@ class PickerViewModelTest {
         assertNull(vm.pickedColor)
         assertNull(vm.cameraColor)
         assertEquals(false, vm.cameraDenied)
+        assertEquals(0, vm.imageWidth)
+        assertEquals(0, vm.imageHeight)
+    }
+
+    /** Critical 1 回归：Fit 留边（letterbox）时中心点击必须映射到图片中心而非容器中心。 */
+    @Test
+    fun `fitTapFraction maps letterboxed image center correctly`() {
+        // 容器 100x100，图 200x100 → 内容矩形 100x50，垂直居中（上留边 25）
+        val (fx, fy) = fitTapFraction(100f, 100f, 200f, 100f, 50f, 50f)!!
+        assertEquals(0.5f, fx, 1e-5f)
+        assertEquals(0.5f, fy, 1e-5f)
+    }
+
+    /** Critical 1 回归：点在留边区应返回 null（不误取边缘像素）。 */
+    @Test
+    fun `fitTapFraction returns null for taps in letterbox padding`() {
+        // 上留边 25，点 y=10 在留边区内
+        assertNull(fitTapFraction(100f, 100f, 200f, 100f, 50f, 10f))
+        // 垂直 Fit：容器 100x200，图 100x100 → 内容 y 偏移 50，点 y=200 在内容区外
+        assertNull(fitTapFraction(100f, 200f, 100f, 100f, 50f, 200f))
+    }
+
+    /** Critical 1 回归：内容区角点映射到 0/1 边界（pickAt 的 coerceIn 兼容）。 */
+    @Test
+    fun `fitTapFraction maps content corners to unit range`() {
+        // 容器 100x200，图 100x100 → 内容矩形 (0..100, 50..150)
+        val topLeft = fitTapFraction(100f, 200f, 100f, 100f, 0f, 50f)!!
+        assertEquals(0f, topLeft.first, 1e-5f)
+        assertEquals(0f, topLeft.second, 1e-5f)
+        val bottomRight = fitTapFraction(100f, 200f, 100f, 100f, 100f, 150f)!!
+        assertEquals(1f, bottomRight.first, 1e-5f)
+        assertEquals(1f, bottomRight.second, 1e-5f)
+    }
+
+    /** 解码完成前图片尺寸未知，点击应被忽略。 */
+    @Test
+    fun `fitTapFraction returns null when image size unknown`() {
+        assertNull(fitTapFraction(100f, 100f, 0f, 0f, 50f, 50f))
+        assertTrue(fitTapFraction(0f, 0f, 100f, 100f, 10f, 10f) == null)
     }
 
     @Test

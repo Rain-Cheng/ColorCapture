@@ -27,6 +27,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.colortell.app.core.color.Rgb
@@ -70,7 +73,15 @@ private fun ImagePickerSection(vm: PickerViewModel) {
                     .weight(1f)
                     .pointerInput(uri) {
                         detectTapGestures { offset ->
-                            vm.pickAt(offset.x / size.width, offset.y / size.height)
+                            // ContentScale.Fit 下先换算出图片实际绘制区域，再映射为内容分数
+                            fitTapFraction(
+                                containerWidth = size.width.toFloat(),
+                                containerHeight = size.height.toFloat(),
+                                imageWidth = vm.imageWidth.toFloat(),
+                                imageHeight = vm.imageHeight.toFloat(),
+                                offsetX = offset.x,
+                                offsetY = offset.y,
+                            )?.let { (fx, fy) -> vm.pickAt(fx, fy) }
                         }
                     }
             )
@@ -104,22 +115,51 @@ private fun PickedColorCard(rgb: Rgb) {
 @Composable
 private fun CameraPickerSection(vm: PickerViewModel) {
     val context = LocalContext.current
-    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasPermission = granted
         vm.cameraDenied = !granted
     }
-    DisposableEffect(Unit) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+
+    // 从系统设置授权后返回，ON_RESUME 重新校验权限
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                hasPermission = granted
+                vm.cameraDenied = !granted
+            }
         }
-        onDispose { analysisExecutor.shutdown() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    if (vm.cameraDenied) {
+    if (!hasPermission) {
+        // 未授权时不组合 AndroidView，避免 CameraX 在无权限时绑定进入错误态
+        DisposableEffect(Unit) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+            onDispose { }
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("需要相机权限才能使用实时取色\n请在系统设置中允许后重启应用")
         }
         return
+    }
+
+    val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val cameraProviderRef = remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    DisposableEffect(Unit) {
+        onDispose {
+            // 离开页面时释放相机会话，避免后台持续占用相机
+            cameraProviderRef.value?.unbindAll()
+            analysisExecutor.shutdown()
+        }
     }
 
     Box(Modifier.fillMaxSize().clickable { vm.cameraColor?.let(vm::useColor) }) {
@@ -129,14 +169,26 @@ private fun CameraPickerSection(vm: PickerViewModel) {
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
                     val provider = providerFuture.get()
+                    cameraProviderRef.value = provider
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
-                        .also { a -> a.setAnalyzer(analysisExecutor) { image -> analyzeCenterPixel(image, vm::onCameraFrame) } }
+                        .also { a ->
+                            // 去抖缓存局限在本次绑定的闭包内，避免跨会话共享
+                            var lastRgb: Rgb? = null
+                            a.setAnalyzer(analysisExecutor) { image ->
+                                analyzeCenterPixel(image) { rgb ->
+                                    if (lastRgb != rgb) {
+                                        lastRgb = rgb
+                                        vm.onCameraFrame(rgb)
+                                    }
+                                }
+                            }
+                        }
                     provider.unbindAll()
                     provider.bindToLifecycle(
-                        context as androidx.lifecycle.LifecycleOwner,
+                        lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
                         analysis,
@@ -159,8 +211,7 @@ private fun CameraPickerSection(vm: PickerViewModel) {
     }
 }
 
-/** 读取预览帧中心像素的近似 RGB（YUV_420_888 转 RGB） */
-private var lastRgb: Rgb? = null
+/** 读取预览帧中心像素的近似 RGB（YUV_420_888 → RGB，BT.601 limited-range） */
 private fun analyzeCenterPixel(image: ImageProxy, onColor: (Rgb) -> Unit) {
     try {
         val yPlane = image.planes[0]
@@ -173,14 +224,12 @@ private fun analyzeCenterPixel(image: ImageProxy, onColor: (Rgb) -> Unit) {
         val uvIndex = (cy / 2) * uPlane.rowStride + (cx / 2) * uPlane.pixelStride
         val u = uPlane.buffer.get(uvIndex).toInt() and 0xFF
         val v = vPlane.buffer.get(uvIndex).toInt() and 0xFF
-        val r = (y + 1.402 * (v - 128)).roundToInt().coerceIn(0, 255)
-        val g = (y - 0.344 * (u - 128) - 0.714 * (v - 128)).roundToInt().coerceIn(0, 255)
-        val b = (y + 1.772 * (u - 128)).roundToInt().coerceIn(0, 255)
-        val rgb = Rgb(r, g, b)
-        if (lastRgb != rgb) {
-            lastRgb = rgb
-            onColor(rgb)
-        }
+        // 多数相机流输出 limited-range（Y∈16..235），先做 1.164*(y-16) 缩放
+        val yScaled = 1.164 * (y - 16)
+        val r = (yScaled + 1.596 * (v - 128)).roundToInt().coerceIn(0, 255)
+        val g = (yScaled - 0.813 * (v - 128) - 0.391 * (u - 128)).roundToInt().coerceIn(0, 255)
+        val b = (yScaled + 2.018 * (u - 128)).roundToInt().coerceIn(0, 255)
+        onColor(Rgb(r, g, b))
     } finally {
         image.close()
     }
