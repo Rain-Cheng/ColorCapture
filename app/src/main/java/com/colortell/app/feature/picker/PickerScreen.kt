@@ -11,7 +11,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,7 +21,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,36 +52,35 @@ fun PickerScreen(onNavigate: (String) -> Unit = {}) {
 
 @Composable
 private fun ImagePickerSection(vm: PickerViewModel) {
-    val context = LocalContext.current
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) vm.loadImageFromPicker(uri.toString())
+        if (uri != null) vm.onImageSelected(uri)
     }
     Column {
         Button(onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
             Text("选择图片")
         }
         Spacer(Modifier.height(12.dp))
-        vm.uiState.value.previewImageUri?.let { uriString ->
+        vm.imageUri?.let { uri ->
             AsyncImage(
-                model = uriString,
+                model = uri,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .pointerInput(uriString) {
+                    .pointerInput(uri) {
                         detectTapGestures { offset ->
-                            vm.pickColorAt(offset.x / size.width, offset.y / size.height, uriString)
+                            vm.pickAt(offset.x / size.width, offset.y / size.height)
                         }
                     }
             )
         }
-        vm.uiState.value.selectedPixelColor.let { PickedColorCard(it) }
-        if (vm.uiState.value.dominantColors.isNotEmpty()) {
+        vm.pickedColor?.let { PickedColorCard(it) }
+        if (vm.dominantPalette.isNotEmpty()) {
             Text("主色板", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                items(vm.uiState.value.dominantColors) { hex ->
-                    ColorChip(hex, size = 52.dp, onClick = { vm.useColor(hex) })
+                items(vm.dominantPalette) { rgb ->
+                    ColorChip(rgb.toHex(), size = 52.dp, onClick = { vm.useColor(rgb) })
                 }
             }
         }
@@ -90,13 +88,14 @@ private fun ImagePickerSection(vm: PickerViewModel) {
 }
 
 @Composable
-private fun PickedColorCard(hex: String) {
+private fun PickedColorCard(rgb: Rgb) {
     Card(modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ColorChip(hex)
+            ColorChip(rgb.toHex())
             Spacer(Modifier.width(12.dp))
             Column {
-                Text(hex, style = MaterialTheme.typography.titleMedium)
+                Text(rgb.toHex(), style = MaterialTheme.typography.titleMedium)
+                Text("RGB ${rgb.r}, ${rgb.g}, ${rgb.b}", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -123,7 +122,7 @@ private fun CameraPickerSection(vm: PickerViewModel) {
         return
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().clickable { vm.cameraColor?.let(vm::useColor) }) {
         AndroidView(
             factory = { ctx ->
                 val previewView = PreviewView(ctx)
@@ -147,7 +146,7 @@ private fun CameraPickerSection(vm: PickerViewModel) {
             },
             modifier = Modifier.fillMaxSize(),
         )
-        // Center color ring + real-time color card
+        // 中心取色环 + 实时色卡
         vm.cameraColor?.let { rgb ->
             Column(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ColorChip(rgb.toHex(), size = 72.dp)
@@ -160,7 +159,7 @@ private fun CameraPickerSection(vm: PickerViewModel) {
     }
 }
 
-/** Read approximate RGB of the center pixel of the preview frame (YUV_420_888 to RGB) */
+/** 读取预览帧中心像素的近似 RGB（YUV_420_888 转 RGB） */
 private var lastRgb: Rgb? = null
 private fun analyzeCenterPixel(image: ImageProxy, onColor: (Rgb) -> Unit) {
     try {

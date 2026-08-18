@@ -1,8 +1,5 @@
 package com.colortell.app.core.color
 
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-
 data class Rgb(val r: Int, val g: Int, val b: Int) {
     init {
         require(r in 0..255 && g in 0..255 && b in 0..255) { "RGB components must be 0..255" }
@@ -23,10 +20,3 @@ data class Lch(val l: Double, val c: Double, val h: Double) {
 data class Hsv(val h: Double, val s: Double, val v: Double) // h: 0..360, s/v: 0..1
 data class Hsl(val h: Double, val s: Double, val l: Double) // h: 0..360, s/l: 0..1
 data class Cmyk(val c: Double, val m: Double, val y: Double, val k: Double) // 0..1
-
-/** 全局当前颜色（HEX，大写带#），贯穿四个功能页。 */
-class CurrentColorStore {
-    private val _current = MutableStateFlow("#FF8A5C")
-    val current: StateFlow<String> = _current
-    fun set(hex: String) { _current.value = hex.uppercase() }
-}

@@ -21,20 +21,28 @@ object PaletteJsonCodec {
     }
 }
 
-interface PaletteRepository {
-    suspend fun save(hex: String, name: String)
-}
-
-class RealPaletteRepository(context: Context) : PaletteRepository {
+class PaletteRepository(context: Context) {
     private val dao = AppDatabase.get(context).paletteDao()
 
-    override suspend fun save(hex: String, name: String) {
+    fun palettes(): Flow<List<SavedPalette>> = dao.observeAll().map { list ->
+        list.mapNotNull { e ->
+            runCatching {
+                SavedPalette(e.id, e.name, PaletteJsonCodec.decode(e.colorsJson), e.createdAt)
+            }.getOrNull()
+        }
+    }
+
+    suspend fun save(name: String, colors: List<String>) {
         dao.insert(
             PaletteEntity(
                 name = name,
-                colorsJson = PaletteJsonCodec.encode(listOf(hex)),
+                colorsJson = PaletteJsonCodec.encode(colors),
                 createdAt = System.currentTimeMillis(),
             )
         )
     }
+
+    suspend fun rename(id: Long, name: String) = dao.rename(id, name)
+
+    suspend fun delete(id: Long) = dao.delete(id)
 }
