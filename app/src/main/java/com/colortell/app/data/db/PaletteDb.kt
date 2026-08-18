@@ -22,7 +22,7 @@ data class PaletteEntity(
 
 @Dao
 interface PaletteDao {
-    @Query("SELECT * FROM palettes ORDER BY createdAt DESC")
+    @Query("SELECT * FROM palettes ORDER BY createdAt DESC, id DESC")
     fun observeAll(): Flow<List<PaletteEntity>>
 
     @Insert
@@ -35,6 +35,7 @@ interface PaletteDao {
     suspend fun delete(id: Long)
 }
 
+// MVP 阶段单表无 schema 变更；未来若加字段需先升 version 并写 Migration（或启用 fallbackToDestructiveMigration）
 @Database(entities = [PaletteEntity::class], version = 1, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun paletteDao(): PaletteDao

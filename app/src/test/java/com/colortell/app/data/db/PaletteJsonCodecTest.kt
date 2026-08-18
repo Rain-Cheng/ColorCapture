@@ -1,6 +1,8 @@
 package com.colortell.app.data.db
 
+import org.json.JSONException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
@@ -35,5 +37,12 @@ class PaletteJsonCodecTest {
     fun `roundtrip preserves order and values`() {
         val original = listOf("#000000", "#FFFFFF", "#ABCDEF", "#123456")
         assertEquals(original, PaletteJsonCodec.decode(PaletteJsonCodec.encode(original)))
+    }
+
+    @Test
+    fun `decode invalid json throws JSONException`() {
+        assertThrows(JSONException::class.java) {
+            PaletteJsonCodec.decode("not json")
+        }
     }
 }

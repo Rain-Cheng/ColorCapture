@@ -25,8 +25,10 @@ class PaletteRepository(context: Context) {
     private val dao = AppDatabase.get(context).paletteDao()
 
     fun palettes(): Flow<List<SavedPalette>> = dao.observeAll().map { list ->
-        list.map { e ->
-            SavedPalette(e.id, e.name, PaletteJsonCodec.decode(e.colorsJson), e.createdAt)
+        list.mapNotNull { e ->
+            runCatching {
+                SavedPalette(e.id, e.name, PaletteJsonCodec.decode(e.colorsJson), e.createdAt)
+            }.getOrNull()
         }
     }
 

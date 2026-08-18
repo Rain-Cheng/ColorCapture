@@ -1338,7 +1338,8 @@ data class PaletteEntity(
 
 @Dao
 interface PaletteDao {
-    @Query("SELECT * FROM palettes ORDER BY createdAt DESC")
+    // id 为 rowid 严格递增，作为次级排序键消除同毫秒插入的平局
+    @Query("SELECT * FROM palettes ORDER BY createdAt DESC, id DESC")
     fun observeAll(): Flow<List<PaletteEntity>>
 
     @Insert
@@ -1351,6 +1352,7 @@ interface PaletteDao {
     suspend fun delete(id: Long)
 }
 
+// MVP 阶段单表无 schema 变更；未来若加字段需先升 version 并写 Migration（或启用 fallbackToDestructiveMigration）
 @Database(entities = [PaletteEntity::class], version = 1, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun paletteDao(): PaletteDao
@@ -1383,9 +1385,12 @@ class PaletteRepository(context: Context) {
     private val dao = AppDatabase.get(context).paletteDao()
 
     fun palettes(): Flow<List<SavedPalette>> = dao.observeAll().map { list ->
-        list.map { e ->
-            val arr = JSONArray(e.colorsJson)
-            SavedPalette(e.id, e.name, (0 until arr.length()).map { arr.getString(it) }, e.createdAt)
+        list.mapNotNull { e ->
+            // 单行解码失败（非法 JSON）仅丢弃该行，不终止整个观察 Flow
+            runCatching {
+                val arr = JSONArray(e.colorsJson)
+                SavedPalette(e.id, e.name, (0 until arr.length()).map { arr.getString(it) }, e.createdAt)
+            }.getOrNull()
         }
     }
 
