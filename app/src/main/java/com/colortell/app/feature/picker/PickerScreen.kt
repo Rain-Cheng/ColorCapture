@@ -172,9 +172,8 @@ private fun CameraPickerSection(vm: PickerViewModel) {
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
                     val provider = providerFuture.get()
-                    // 页面已离开才拿到 provider：不再绑定，直接解绑释放
+                    // 页面已离开才拿到 provider：本会话从未绑定任何用例，无需 unbindAll（会误伤后续会话）；直接返回即可
                     if (disposedFlag[0]) {
-                        provider.unbindAll()
                         return@addListener
                     }
                     cameraProviderRef.value = provider
