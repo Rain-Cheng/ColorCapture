@@ -1,8 +1,12 @@
 package com.colortell.app.feature.picker
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.colortell.app.core.color.CurrentColorStore
+import com.colortell.app.core.color.Rgb
 import com.colortell.app.data.db.PaletteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +35,10 @@ class PickerViewModel(
 
     private val _uiState = MutableStateFlow(PickerUiState())
     val uiState: StateFlow<PickerUiState> = _uiState.asStateFlow()
+
+    var cameraDenied by mutableStateOf(false)
+    var cameraColor by mutableStateOf<Rgb?>(null)
+    var selectedColor by mutableStateOf<Rgb?>(null)
 
     fun loadImageFromPicker(uri: String) {
         _uiState.value = _uiState.value.copy(
@@ -95,6 +103,14 @@ class PickerViewModel(
 
     fun clearError() {
         _uiState.value = _uiState.value.copy(errorMessage = null)
+    }
+
+    fun onCameraFrame(rgb: Rgb) {
+        cameraColor = rgb
+    }
+
+    fun useColor(hex: String) {
+        colorStore.set(hex)
     }
 
     private fun positionToHex(x: Float, y: Float): String {
