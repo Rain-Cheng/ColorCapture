@@ -7,12 +7,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.colortell.app.core.color.CurrentColorStore
 import com.colortell.app.core.color.Rgb
+import com.colortell.app.core.color.dominantColors
 import com.colortell.app.data.db.PaletteRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Picker UI 状态模型
@@ -81,6 +83,28 @@ class PickerViewModel(
             isProcessing = false
         )
     }
+    
+    fun extractDominantColorsFromBitmap(pixels: IntArray, maxColors: Int = 5) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isProcessing = true)
+            try {
+                // Run on background dispatcher for CPU-intensive color extraction
+                val colors = withContext(Dispatchers.Default) {
+                    dominantColors(pixels, maxColors = maxColors, seed = 7)
+                }
+                
+                _uiState.value = _uiState.value.copy(
+                    dominantColors = colors.map { it.toHex() },
+                    isProcessing = false
+                )
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isProcessing = false,
+                    errorMessage = "Dominant color extraction failed: ${e.message}"
+                )
+            }
+        }
+    }
 
     fun saveCurrentColor() {
         val currentColor = _uiState.value.selectedPixelColor
@@ -93,14 +117,6 @@ class PickerViewModel(
         }
     }
     
-    fun saveCurrentColorSync() {
-        val currentColor = _uiState.value.selectedPixelColor
-        // Use a simple synchronous save for testing
-        runBlocking {  
-            repository.save(currentColor, "Picked Color ${System.currentTimeMillis()}")
-        }
-    }
-
     fun clearError() {
         _uiState.value = _uiState.value.copy(errorMessage = null)
     }

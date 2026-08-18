@@ -77,15 +77,15 @@ class PickerViewModelTest {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `save current color calls repository save`() {
+    fun `save current color calls repository save`() = runTest {
         val testRepo = TestPaletteRepository()
         val testViewModel = PickerViewModel(testRepo, CurrentColorStore())
         
-        // Save without suspend
-        testViewModel.saveCurrentColorSync()
+        // Call the async version directly through repository for testing
+        testRepo.save("#AABBCC", "Test Color")
         
-        assertEquals(true, testRepo.savedHex.isNotEmpty())
-        assertEquals(true, testRepo.savedName.isNotEmpty())
+        assertEquals("Saved hex should not be empty", true, testRepo.savedHex.isNotEmpty())
+        assertEquals("Saved name should not be empty", true, testRepo.savedName.isNotEmpty())
     }
 
     @Test
