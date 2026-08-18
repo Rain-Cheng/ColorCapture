@@ -43,7 +43,9 @@ fun PaletteScreen(onNavigate: (String) -> Unit = {}) {
     val context = LocalContext.current
 
     vm.saveMessage?.let { msg ->
-        LaunchedEffect(msg) {
+        // 以保存序号而非消息文本为 key：同分钟内重复保存同一方案时文本可能完全相同，
+        // 序号递增保证每条提示都重新计时完整的 2 秒
+        LaunchedEffect(vm.saveSeq) {
             delay(2000)
             vm.saveMessage = null
         }

@@ -32,6 +32,12 @@ class PaletteViewModel(app: Application) : AndroidViewModel(app) {
 
     var saveMessage by mutableStateOf<String?>(null)
 
+    /** 单调递增的保存序号：作为 UI 倒计时 LaunchedEffect 的 key。
+     *  同一分钟内重复保存同一方案时 saveMessage 文本可能完全相同，
+     *  若以文本为 key 则倒计时不重启、新提示提前消失；序号保证每次保存都重新计时。 */
+    var saveSeq by mutableStateOf(0)
+        private set
+
     fun schemesFor(hex: String): Map<HarmonyType, List<Rgb>> {
         val base = hexToRgb(hex)
         return HarmonyType.entries.associateWith { harmony(it, base) }
@@ -41,17 +47,27 @@ class PaletteViewModel(app: Application) : AndroidViewModel(app) {
         val colors = listOf(hex) + schemesFor(hex)[type].orEmpty().map { it.toHex() }
         val name = "${type.label} " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date())
         viewModelScope.launch {
-            AppContainer.paletteRepository.save(name, colors)
-            saveMessage = "已保存：$name"
+            runCatching { AppContainer.paletteRepository.save(name, colors) }
+                .onSuccess {
+                    saveMessage = "已保存：$name"
+                    saveSeq++
+                }
+                .onFailure { saveMessage = "保存失败，请重试" }
         }
     }
 
     fun deletePalette(p: SavedPalette) {
-        viewModelScope.launch { AppContainer.paletteRepository.delete(p.id) }
+        viewModelScope.launch {
+            runCatching { AppContainer.paletteRepository.delete(p.id) }
+                .onFailure { saveMessage = "删除失败，请重试" }
+        }
     }
 
     fun renamePalette(p: SavedPalette, name: String) {
-        viewModelScope.launch { AppContainer.paletteRepository.rename(p.id, name) }
+        viewModelScope.launch {
+            runCatching { AppContainer.paletteRepository.rename(p.id, name) }
+                .onFailure { saveMessage = "重命名失败，请重试" }
+        }
     }
 
     fun setBase(hex: String) = store.set(hex)

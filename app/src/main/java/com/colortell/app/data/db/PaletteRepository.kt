@@ -1,6 +1,7 @@
 package com.colortell.app.data.db
 
 import android.content.Context
+import com.colortell.app.core.color.hexToRgb
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -27,7 +28,11 @@ class PaletteRepository(context: Context) {
     fun palettes(): Flow<List<SavedPalette>> = dao.observeAll().map { list ->
         list.mapNotNull { e ->
             runCatching {
-                SavedPalette(e.id, e.name, PaletteJsonCodec.decode(e.colorsJson), e.createdAt)
+                val colors = PaletteJsonCodec.decode(e.colorsJson)
+                // 除 JSON 结构外再校验每个色值均为合法 HEX，
+                // 脏数据行直接丢弃，避免 UI 层 hexToRgb 崩溃
+                require(colors.all { runCatching { hexToRgb(it) }.isSuccess }) { "Invalid HEX in palette ${e.id}" }
+                SavedPalette(e.id, e.name, colors, e.createdAt)
             }.getOrNull()
         }
     }

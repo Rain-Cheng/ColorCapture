@@ -56,11 +56,19 @@ class PaletteViewModelTest {
         private val emitter = MutableStateFlow<List<PaletteEntity>>(emptyList())
         private var nextId = 1L
 
+        /** 置 true 后所有写操作抛异常，模拟 Room 磁盘故障。 */
+        var failWrites = false
+
+        private fun guard() {
+            if (failWrites) throw RuntimeException("simulated Room failure")
+        }
+
         override fun observeAll(): Flow<List<PaletteEntity>> = emitter.map { list ->
             list.sortedWith(compareByDescending<PaletteEntity> { it.createdAt }.thenByDescending { it.id })
         }
 
         override suspend fun insert(palette: PaletteEntity): Long {
+            guard()
             val id = nextId++
             rows += palette.copy(id = id)
             emitter.value = rows.toList()
@@ -68,19 +76,28 @@ class PaletteViewModelTest {
         }
 
         override suspend fun rename(id: Long, name: String) {
+            guard()
             val idx = rows.indexOfFirst { it.id == id }
             if (idx >= 0) rows[idx] = rows[idx].copy(name = name)
             emitter.value = rows.toList()
         }
 
         override suspend fun delete(id: Long) {
+            guard()
             rows.removeAll { it.id == id }
+            emitter.value = rows.toList()
+        }
+
+        /** 直接注入原始行（绕过 insert），用于构造脏数据场景。 */
+        fun addRaw(name: String, colorsJson: String) {
+            rows += PaletteEntity(id = nextId++, name = name, colorsJson = colorsJson, createdAt = 0L)
             emitter.value = rows.toList()
         }
 
         /** 清空数据并广播：WhileSubscribed 共享协程可能跨测试存活，必须显式刷新缓存值。 */
         fun reset() {
             rows.clear()
+            failWrites = false
             emitter.value = emptyList()
         }
     }
@@ -222,6 +239,62 @@ class PaletteViewModelTest {
         assertNull(vm.saveMessage)
         vm.saveScheme("#FF8A5C", HarmonyType.TRIADIC)
         assertTrue(vm.saveMessage?.startsWith("已保存：三角色 ") == true)
+    }
+
+    /**
+     * Minor 1 回归：同一分钟内连续两次保存同一方案，saveMessage 文本完全相同（分钟级时间戳），
+     * 若 UI 的 LaunchedEffect 以文本为 key 则倒计时不重启、第二条提示提前消失。
+     * 此处断言 saveSeq 严格递增——它是 LaunchedEffect 的 key，递增即保证每条提示各自计时完整 2 秒。
+     */
+    @Test
+    fun `saveSeq increments on repeated same-minute saves of identical scheme`() {
+        val vm = PaletteViewModel(Application())
+        assertEquals(0, vm.saveSeq)
+        vm.saveScheme("#FF8A5C", HarmonyType.COMPLEMENTARY)
+        val firstMessage = vm.saveMessage
+        assertEquals(1, vm.saveSeq)
+        vm.saveScheme("#FF8A5C", HarmonyType.COMPLEMENTARY)
+        assertEquals(2, vm.saveSeq)
+        // 同一分钟内文本必然完全相同——这正是必须以序号而非文本为 key 的场景
+        assertEquals(firstMessage, vm.saveMessage)
+        assertNotNull(vm.saveMessage)
+        // 两条色板均已落库
+        assertEquals(2, fakeDao.rows.size)
+    }
+
+    /** Nit 3 回归：写操作异常不再冲出 viewModelScope，而是落到错误文案。 */
+    @Test
+    fun `saveScheme reports error message when repository fails`() {
+        val vm = PaletteViewModel(Application())
+        fakeDao.failWrites = true
+        vm.saveScheme("#FF8A5C", HarmonyType.COMPLEMENTARY)
+        assertEquals("保存失败，请重试", vm.saveMessage)
+        assertEquals("保存失败不推进序号", 0, vm.saveSeq)
+    }
+
+    @Test
+    fun `delete and rename report error messages when repository fails`() {
+        val vm = PaletteViewModel(Application())
+        vm.saveScheme("#FF8A5C", HarmonyType.COMPLEMENTARY)
+        val w = watch(vm.savedPalettes).also { watcher = it }
+        val p = w.last.single()
+        fakeDao.failWrites = true
+        vm.renamePalette(p, "新名字")
+        assertEquals("重命名失败，请重试", vm.saveMessage)
+        vm.deletePalette(p)
+        assertEquals("删除失败，请重试", vm.saveMessage)
+        assertEquals("失败不应删除数据", 1, fakeDao.rows.size)
+    }
+
+    /** Nit 2 回归：含非法 HEX 的脏数据行被丢弃，合法行不受影响。 */
+    @Test
+    fun `palettes flow drops rows with invalid hex`() = runTest {
+        fakeDao.addRaw("脏数据", "[\"#FF8A5C\",\"not-a-hex\"]")
+        fakeDao.addRaw("合法", "[\"#06D6A0\"]")
+        val visible = AppContainer.paletteRepository.palettes().first()
+        assertEquals(1, visible.size)
+        assertEquals("合法", visible.single().name)
+        assertEquals(listOf("#06D6A0"), visible.single().colors)
     }
 
     @Test
