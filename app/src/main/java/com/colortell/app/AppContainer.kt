@@ -14,11 +14,12 @@ class CurrentColorStore {
 
 object AppContainer {
     val colorStore = CurrentColorStore()
-    lateinit var paletteRepository: PaletteRepository
+    private lateinit var appContext: Context
 
     fun init(context: Context) {
-        if (!::paletteRepository.isInitialized) {
-            paletteRepository = PaletteRepository(context.applicationContext)
-        }
+        appContext = context.applicationContext
     }
+
+    /** 懒加载：首次访问时创建，避免初始化顺序依赖。 */
+    val paletteRepository: PaletteRepository by lazy { PaletteRepository(appContext) }
 }

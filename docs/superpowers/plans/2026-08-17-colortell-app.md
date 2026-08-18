@@ -1422,6 +1422,7 @@ git add app; git -c user.name="Colortell Dev" -c user.email="dev@colortell.local
 
 **Files:**
 - Create: `app/src/main/java/com/colortell/app/AppContainer.kt`
+- Create: `app/src/main/java/com/colortell/app/ui/icons/NavIcons.kt`（4 个导航图标本地 ImageVector，替代 material-icons-extended）
 - Create: `app/src/main/java/com/colortell/app/ui/navigation/ColorTellNavHost.kt`
 - Create: `app/src/main/java/com/colortell/app/feature/picker/PickerScreen.kt`（占位，Task 10 替换）
 - Create: `app/src/main/java/com/colortell/app/feature/palette/PaletteScreen.kt`（占位，Task 12 替换）
@@ -1448,13 +1449,14 @@ class CurrentColorStore {
 
 object AppContainer {
     val colorStore = CurrentColorStore()
-    lateinit var paletteRepository: PaletteRepository
+    private lateinit var appContext: Context
 
     fun init(context: Context) {
-        if (!::paletteRepository.isInitialized) {
-            paletteRepository = PaletteRepository(context.applicationContext)
-        }
+        appContext = context.applicationContext
     }
+
+    /** 懒加载：首次访问时创建，消除初始化顺序依赖；lazy 默认线程安全。 */
+    val paletteRepository: PaletteRepository by lazy { PaletteRepository(appContext) }
 }
 ```
 
@@ -1480,17 +1482,12 @@ fun PickerScreen(onNavigate: (String) -> Unit = {}) {
 ```
 `PaletteScreen`、`ToolsScreen`、`LibraryScreen` 同样结构，文案分别为“配色（待实现）”“工具（待实现）”“色库（待实现）”，函数签名均为 `@Composable fun XxxScreen(onNavigate: (String) -> Unit = {})`。
 
-- [ ] **Step 3: 实现** `ColorTellNavHost.kt`：
+- [ ] **Step 3: 实现** `ColorTellNavHost.kt`（图标使用 `ui/icons/NavIcons.kt` 中的本地 ImageVector，path 数据提取自 material-icons 1.7.4，MenuBook 采用 AutoMirrored 变体路径；不引入 material-icons-extended 依赖以控制 APK 体积）：
 
 ```kotlin
 package com.colortell.app.ui.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Colorize
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -1509,14 +1506,18 @@ import com.colortell.app.feature.library.LibraryScreen
 import com.colortell.app.feature.palette.PaletteScreen
 import com.colortell.app.feature.picker.PickerScreen
 import com.colortell.app.feature.tools.ToolsScreen
+import com.colortell.app.ui.icons.CalculateIcon
+import com.colortell.app.ui.icons.ColorizeIcon
+import com.colortell.app.ui.icons.MenuBookIcon
+import com.colortell.app.ui.icons.PaletteIcon
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("picker", "取色", Icons.Filled.Colorize),
-    Tab("palette", "配色", Icons.Filled.Palette),
-    Tab("tools", "工具", Icons.Filled.Calculate),
-    Tab("library", "色库", Icons.Filled.MenuBook),
+    Tab("picker", "取色", ColorizeIcon),
+    Tab("palette", "配色", PaletteIcon),
+    Tab("tools", "工具", CalculateIcon),
+    Tab("library", "色库", MenuBookIcon),
 )
 
 @Composable

@@ -1,11 +1,6 @@
 package com.colortell.app.ui.navigation
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Colorize
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -24,14 +19,18 @@ import com.colortell.app.feature.library.LibraryScreen
 import com.colortell.app.feature.palette.PaletteScreen
 import com.colortell.app.feature.picker.PickerScreen
 import com.colortell.app.feature.tools.ToolsScreen
+import com.colortell.app.ui.icons.CalculateIcon
+import com.colortell.app.ui.icons.ColorizeIcon
+import com.colortell.app.ui.icons.MenuBookIcon
+import com.colortell.app.ui.icons.PaletteIcon
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
 
 private val tabs = listOf(
-    Tab("picker", "取色", Icons.Filled.Colorize),
-    Tab("palette", "配色", Icons.Filled.Palette),
-    Tab("tools", "工具", Icons.Filled.Calculate),
-    Tab("library", "色库", Icons.AutoMirrored.Filled.MenuBook),
+    Tab("picker", "取色", ColorizeIcon),
+    Tab("palette", "配色", PaletteIcon),
+    Tab("tools", "工具", CalculateIcon),
+    Tab("library", "色库", MenuBookIcon),
 )
 
 @Composable
