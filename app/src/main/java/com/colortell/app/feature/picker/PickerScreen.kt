@@ -154,9 +154,12 @@ private fun CameraPickerSection(vm: PickerViewModel) {
 
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val cameraProviderRef = remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    // 页面离开标记：provider future 可能在离开后才完成，需防止迟到的绑定泄漏相机
+    val disposedFlag = remember { BooleanArray(1) }
     DisposableEffect(Unit) {
         onDispose {
             // 离开页面时释放相机会话，避免后台持续占用相机
+            disposedFlag[0] = true
             cameraProviderRef.value?.unbindAll()
             analysisExecutor.shutdown()
         }
@@ -169,6 +172,11 @@ private fun CameraPickerSection(vm: PickerViewModel) {
                 val providerFuture = ProcessCameraProvider.getInstance(ctx)
                 providerFuture.addListener({
                     val provider = providerFuture.get()
+                    // 页面已离开才拿到 provider：不再绑定，直接解绑释放
+                    if (disposedFlag[0]) {
+                        provider.unbindAll()
+                        return@addListener
+                    }
                     cameraProviderRef.value = provider
                     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                     val analysis = ImageAnalysis.Builder()

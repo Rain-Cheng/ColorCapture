@@ -13,7 +13,11 @@ import androidx.lifecycle.viewModelScope
 import com.colortell.app.AppContainer
 import com.colortell.app.core.color.Rgb
 import com.colortell.app.core.color.dominantColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -58,11 +62,20 @@ class PickerViewModel(private val app: Application) : AndroidViewModel(app) {
     /** 降采样后的位图，用于任意点取色 */
     private var sampleBitmap: Bitmap? = null
 
+    /** 当前选图解码任务；重新选图时取消前一次，避免乱序竞态 */
+    private var loadJob: Job? = null
+
     fun onImageSelected(uri: Uri) {
         pickedColor = null
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             // IO + 解码 + K-Means 聚类在后台线程执行，避免阻塞主线程
             val decoded = withContext(Dispatchers.IO) { decodeSample(uri) }
+            // 任务已被更新的选图取消：丢弃刚解码的位图，不写入过期状态
+            if (!isActive) {
+                decoded?.first?.recycle()
+                return@launch
+            }
             if (decoded == null) {
                 // 解码失败：清空旧状态，保持 UI 与数据一致
                 sampleBitmap?.recycle()
@@ -112,7 +125,7 @@ class PickerViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** 降采样（≤512px）解码并提取主色板；失败返回 null。 */
-    private fun decodeSample(uri: Uri): Pair<Bitmap, List<Rgb>>? {
+    private suspend fun decodeSample(uri: Uri): Pair<Bitmap, List<Rgb>>? {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         app.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         val w = options.outWidth; val h = options.outHeight
@@ -123,6 +136,11 @@ class PickerViewModel(private val app: Application) : AndroidViewModel(app) {
         val bmp = app.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, decodeOptions)
         } ?: return null
+        // 重活（getPixels + K-Means）前尽早响应取消，避免已废弃任务继续占用 CPU/内存
+        if (!currentCoroutineContext().isActive) {
+            bmp.recycle()
+            throw CancellationException("Image load cancelled")
+        }
         val pixels = IntArray(bmp.width * bmp.height)
         bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
         return bmp to dominantColors(pixels, maxColors = 6, seed = 7)
