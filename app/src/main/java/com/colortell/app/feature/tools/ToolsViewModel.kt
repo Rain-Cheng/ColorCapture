@@ -5,6 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.colortell.app.AppContainer
 import com.colortell.app.core.color.Cmyk
 import com.colortell.app.core.color.Hsl
@@ -120,13 +123,19 @@ class ToolsViewModel(app: Application) : AndroidViewModel(app) {
     var nearest by mutableStateOf<List<Triple<Double, String, ColorEntry>>>(emptyList()) // (dE, bookName, entry)
 
     fun findNearest() {
-        val books = ColorBookRepository.books(getApplication())
-        val target = rgbToLab(hexToRgb(queryColor))
-        nearest = books.flatMap { book ->
-            book.colors.map { entry ->
-                val dE = deltaE2000(target, rgbToLab(hexToRgb(entry.hex)))
-                Triple(dE, book.bookName, entry)
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val books = ColorBookRepository.books(getApplication())
+                val target = rgbToLab(hexToRgb(queryColor))
+                nearest = books.flatMap { book ->
+                    book.colors.map { entry ->
+                        val dE = deltaE2000(target, rgbToLab(hexToRgb(entry.hex)))
+                        Triple(dE, book.bookName, entry)
+                    }
+                }.sortedBy { it.first }.take(3)
+            } catch (_: Exception) {
+                nearest = emptyList()
             }
-        }.sortedBy { it.first }.take(3)
+        }
     }
 }

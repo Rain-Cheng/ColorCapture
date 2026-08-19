@@ -23,6 +23,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.colortell.app.core.color.deltaEInterpretation
 import com.colortell.app.ui.components.ColorChip
 
+private fun String.isValidHexColor(): Boolean =
+    matches(Regex("^#[0-9A-Fa-f]{6}$"))
+
 @Composable
 fun ToolsScreen(onNavigate: (String) -> Unit = {}) {
     val vm: ToolsViewModel = viewModel()
@@ -43,7 +46,7 @@ private fun ConverterCard(vm: ToolsViewModel) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("色值转换", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ColorChip(vm.hexField.takeIf { it.length == 7 && it.startsWith("#") } ?: "#000000", size = 48.dp)
+                ColorChip(vm.hexField.takeIf { it.isValidHexColor() } ?: "#000000", size = 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     FieldRow("HEX", vm.hexField) { vm.onFieldEdit(EditSource.HEX, it) }
@@ -73,9 +76,9 @@ private fun DeltaECard(vm: ToolsViewModel) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("色差计算", style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ColorChip(vm.colorA.takeIf { it.length == 7 } ?: "#000000")
+                ColorChip(vm.colorA.takeIf { it.isValidHexColor() } ?: "#000000")
                 OutlinedTextField(vm.colorA, onValueChange = { vm.colorA = it.uppercase() }, singleLine = true, modifier = Modifier.weight(1f))
-                ColorChip(vm.colorB.takeIf { it.length == 7 } ?: "#000000")
+                ColorChip(vm.colorB.takeIf { it.isValidHexColor() } ?: "#000000")
                 OutlinedTextField(vm.colorB, onValueChange = { vm.colorB = it.uppercase() }, singleLine = true, modifier = Modifier.weight(1f))
             }
             vm.deltaEResult()?.let { (de2000, de76) ->
@@ -92,7 +95,7 @@ private fun NearestCard(vm: ToolsViewModel) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("最接近的色库颜色", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ColorChip(vm.queryColor.takeIf { it.length == 7 } ?: "#000000")
+                ColorChip(vm.queryColor.takeIf { it.isValidHexColor() } ?: "#000000")
                 OutlinedTextField(vm.queryColor, onValueChange = { vm.queryColor = it.uppercase() }, singleLine = true, modifier = Modifier.weight(1f))
                 Button(onClick = { vm.findNearest() }) { Text("查找") }
             }

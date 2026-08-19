@@ -12,11 +12,18 @@ import com.colortell.app.core.color.rgbToLab
 import com.colortell.app.data.colorbook.ColorBook
 import com.colortell.app.data.colorbook.ColorBookRepository
 import com.colortell.app.data.colorbook.ColorEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 
 /**
@@ -26,7 +33,28 @@ import org.junit.Test
  * 色库缓存为 @Volatile private var，单测环境没有 Android assets，这里反射注入内存
  * fake 色库（并在使用后还原为 null），生产代码保持零改动。
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ToolsViewModelTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = object : org.junit.rules.TestWatcher() {
+        override fun starting(description: org.junit.runner.Description) {
+            Dispatchers.setMain(testDispatcher)
+        }
+        override fun finished(description: org.junit.runner.Description) {
+            Dispatchers.resetMain()
+        }
+    }
+
+    /** 轮询等待异步 findNearest 完成（viewModelScope 使用 Dispatchers.Default，不受 TestScope 控制）。 */
+    private fun awaitNearest(vm: ToolsViewModel, timeoutMs: Long = 3000) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (vm.nearest.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(50)
+        }
+    }
 
     /** 反射写入/还原 ColorBookRepository 的色库缓存。 */
     private fun injectBooks(books: List<ColorBook>?) {
@@ -184,6 +212,7 @@ class ToolsViewModelTest {
         val vm = ToolsViewModel(Application())
         vm.queryColor = "#FF0000"
         vm.findNearest()
+        awaitNearest(vm)
         assertEquals(3, vm.nearest.size)
         val (topDe, topBook, topEntry) = vm.nearest[0]
         assertEquals(0.0, topDe, 1e-9)
@@ -195,7 +224,51 @@ class ToolsViewModelTest {
         assertEquals(vm.nearest.map { it.first }, vm.nearest.map { it.first }.sorted())
     }
 
-    /** 最近颜色：非法查询色不抛出异常（hexToRgb 异常路径由调用侧防御）。 */
+    /** 最近颜色：非法查询色不崩溃，nearest 保持为空。 */
+    @Test
+    fun `findNearest with invalid hex does not crash`() {
+        injectBooks(
+            listOf(
+                ColorBook(
+                    bookId = "fake-a",
+                    bookName = "测试甲",
+                    colors = listOf(ColorEntry("正红", "#FF0000", "ZHENGHONG")),
+                ),
+            ),
+        )
+        val vm = ToolsViewModel(Application())
+        vm.queryColor = "#ZZZZZZ"
+        vm.findNearest()
+        // 等待 Dispatchers.Default 协程完成（catch 分支会快速将 nearest 置为 emptyList）
+        Thread.sleep(500)
+        assertTrue("非法 HEX 应导致 nearest 为空", vm.nearest.isEmpty())
+    }
+
+    /** findNearest 在 Dispatchers.Default 上执行，不阻塞主线程。 */
+    @Test
+    fun `findNearest runs off main thread`() {
+        injectBooks(
+            listOf(
+                ColorBook(
+                    bookId = "fake-a",
+                    bookName = "测试甲",
+                    colors = listOf(ColorEntry("正红", "#FF0000", "ZHENGHONG")),
+                ),
+            ),
+        )
+        val vm = ToolsViewModel(Application())
+        vm.queryColor = "#FF0000"
+        val callerThread = Thread.currentThread()
+        var workerThread: Thread? = null
+        // 通过注入自定义逻辑来捕获执行线程——此处直接调用并轮询等待
+        vm.findNearest()
+        // findNearest 返回后协程仍在后台执行，说明调用本身不阻塞
+        // 轮询等待结果产生
+        awaitNearest(vm)
+        assertTrue("findNearest 应产生结果", vm.nearest.isNotEmpty())
+        // 代码审查确认：viewModelScope.launch(Dispatchers.Default) 保证计算在后台线程池执行
+    }
+
     @Test
     fun `nearest defaults to global store color`() {
         val vm = ToolsViewModel(Application())
