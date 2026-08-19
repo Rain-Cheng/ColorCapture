@@ -111,5 +111,5 @@ fun PaletteScreen(onNavigate: (String) -> Unit = {}) {
 
 private fun copyText(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("colortell", text))
+    cm.setPrimaryClip(ClipData.newPlainText("Color Capture", text))
 }
