@@ -52,3 +52,12 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - 本机无法直连 GitHub，winget 下载 Temurin MSI 失败（0x80072efd）；改用 Adoptium 官方 zip 经镜像下载后解压部署，字节数与 API 元数据一致（190,818,901）。
 - `sdkmanager` / `avdmanager` 交互确认均以管道输入 `y` / `no` 方式非交互完成。
 - Gradle wrapper 的 `distributionUrl` 因本机无法直连 services.gradle.org，已改用腾讯云镜像：`https://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`（见 `gradle/wrapper/gradle-wrapper.properties`）。
+
+## 最终验证记录
+
+- 日期：2026-08-19
+- 单元测试：84 个全部通过
+- APK 构建：成功，大小 12.4 MB
+- 权限检查：仅 CAMERA，无 INTERNET（符合离线要求）
+- 模拟器验证：跳过（需硬件虚拟化支持），以单测+构建为验证基线
+- 需真机验证项：相机取色、图片取色、Room 持久化
